@@ -8,6 +8,8 @@ from src.views import View
 
 
 class ResultsView(View):
+    """Win or game-over screen that asks for a name to save the score."""
+
     def __init__(
         self,
         menu_view: View,
@@ -15,6 +17,14 @@ class ResultsView(View):
         victory: bool,
         score: int,
     ) -> None:
+        """Build the results screen with an empty name field.
+
+        Args:
+            menu_view: View to return to once the score is saved.
+            highscore_filename: JSON file the score is saved to.
+            victory: True to show the win title, False for game over.
+            score: Final score of the game.
+        """
         self.menu_view: View = menu_view
         self.highscore_filename: str = highscore_filename
         self.score: int = score
@@ -38,6 +48,12 @@ class ResultsView(View):
         )
 
     def dump_score(self) -> None:
+        """Add the score to the highscore file under the entered name.
+
+        If the name is already in the file, only its best score is kept.
+        Invalid entries are dropped. A file that cannot be read is treated
+        as empty and rewritten; a failed write prints a warning.
+        """
         scores: list[dict[str, int]] = []
         try:
             with open(self.highscore_filename, "r") as f:
@@ -75,6 +91,7 @@ class ResultsView(View):
             print(f"[Warning]: could not save {self.highscore_filename}")
 
     def draw(self) -> None:
+        """Draw the title, final score and name prompt."""
         self.background.blit(0, 0)
         self.title.blit(0, 720)
         self.score_label.draw()
@@ -83,6 +100,18 @@ class ResultsView(View):
         self.hint.draw()
 
     def key_handler(self, symbol: int) -> View | None:
+        """Edit the name, or save the score and leave on Enter.
+
+        Letters, digits and spaces are added up to 10 characters, and
+        Backspace deletes one. Enter only works once the name has at
+        least one non-space character.
+
+        Args:
+            symbol: pyglet key code of the pressed key.
+
+        Returns:
+            The menu view once the score is saved, otherwise None.
+        """
         if symbol == key.RETURN and self.name.strip():
             self.dump_score()
             return self.menu_view

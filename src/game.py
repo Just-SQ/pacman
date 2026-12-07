@@ -9,6 +9,8 @@ from .player import Player
 
 
 class State(Enum):
+    """Overall state of a game session."""
+
     RUNNING = auto()
     LEVEL_WON = auto()
     GAME_OVER = auto()
@@ -16,6 +18,11 @@ class State(Enum):
 
 
 class Game:
+    """Game rules and state: levels, score, lives, timers and collisions.
+
+    This class holds no rendering code; views read its state to draw it.
+    """
+
     MAX_LEVEL: int = 10
     PLAYER_SPEED: float = 7.0
     GHOST_SPEED: float = 5  # level 1: half the player speed
@@ -24,6 +31,11 @@ class Game:
     TIME_DECAY: float = 0.90  # time decrease by 10% in each level
 
     def __init__(self, config: dict[str, Any]) -> None:
+        """Start a new game at level 1.
+
+        Args:
+            config: Validated settings returned by ``Parser.parse``.
+        """
         self.config: dict[str, Any] = config
         self.score: int = 0
         self.level: int = 1
@@ -33,6 +45,12 @@ class Game:
         self.load_level()
 
     def load_level(self) -> None:
+        """Generate the maze for the current level and place every entity.
+
+        Level 1 uses the fixed seed 42; later levels use seed 0, which the
+        maze generator treats as random. Ghost speed rises with the level
+        and the time limit shrinks with it.
+        """
         seed: int = 42 if self.level == 1 else 0
         self.board: Board = Board(
             MazeGenerator(size=self.config["level"], seed=seed)
@@ -57,6 +75,15 @@ class Game:
         self.POWER_DURATION: float = min(30, len(self.pacgums) * 0.04)
 
     def update(self, dt: float) -> None:
+        """Advance the game by one frame.
+
+        Ticks the level and power-up timers, moves the player and ghosts,
+        then resolves eating, collisions and level completion. Does
+        nothing once the game is no longer running.
+
+        Args:
+            dt: Seconds elapsed since the previous frame.
+        """
         if self.state is not State.RUNNING:
             return
 
@@ -83,6 +110,11 @@ class Game:
         self._check_level_complete()
 
     def _eat_gums(self) -> None:
+        """Eat the gum on the player's tile, if any, and add its points.
+
+        A super-pacgum also starts the power-up timer and frightens every
+        ghost that is not already eaten.
+        """
         block: tuple[int, int] = (self.player.x, self.player.y)
         if block in self.pacgums:
             self.pacgums.discard(block)
@@ -96,6 +128,12 @@ class Game:
                     ghost.set_mode(GhostMode.FRIGHTENED)
 
     def _check_collisions(self) -> None:
+        """Resolve contact between the player and each ghost.
+
+        Contact means both on-screen positions are less than half a tile
+        apart on each axis. A frightened ghost is eaten for points; a
+        chasing ghost costs a life unless invincibility is on.
+        """
         px, py = self.player.visual_position()
         for ghost in self.ghosts:
             if ghost.mode is GhostMode.EATEN:
@@ -111,6 +149,7 @@ class Game:
                 return
 
     def _lose_life(self) -> None:
+        """Remove a life, then end the game or respawn everyone."""
         self.lives -= 1
         if self.lives <= 0:
             self.state = State.GAME_OVER
@@ -121,6 +160,7 @@ class Game:
         self.power_time = 0.0
 
     def _check_level_complete(self) -> None:
+        """Go to the next level, or win, once every gum has been eaten."""
         if self.pacgums or self.sup_gums:
             return
         if self.level >= self.MAX_LEVEL:

@@ -3,6 +3,13 @@ from typing import Any
 
 
 class Parser:
+    """Load the JSON config file and replace invalid values with defaults.
+
+    Lines starting with ``#`` are comments. Missing, invalid or
+    out-of-range values are replaced by ``DEFAULT_CONFIG`` with a warning,
+    and unknown keys are reported and left unused.
+    """
+
     DEFAULT_CONFIG: dict[str, Any] = {
         "highscore_filename": "leaderboard.json",
         "level": (10, 10),
@@ -20,9 +27,27 @@ class Parser:
     }
 
     def __init__(self, path: str) -> None:
+        """Store the config path; nothing is read yet.
+
+        Args:
+            path: Path to the JSON config file.
+        """
         self.path: str = path
 
     def parse(self) -> dict[str, Any]:
+        """Read, decode and validate the config file.
+
+        Comment lines are replaced by blank lines, so JSON error line
+        numbers still match the file.
+
+        Returns:
+            Settings with every key of ``DEFAULT_CONFIG`` present and valid.
+
+        Raises:
+            OSError: If the file cannot be opened or read.
+            json.JSONDecodeError: If the content is not valid JSON.
+            ValueError: If the top-level JSON value is not an object.
+        """
         string: str = ""
         with open(self.path) as f:
             for line in f:
@@ -34,6 +59,17 @@ class Parser:
         return self._validate(loaded_str)
 
     def _validate(self, loaded_str: Any) -> dict[str, Any]:
+        """Check every expected key, filling in defaults where needed.
+
+        Args:
+            loaded_str: The decoded JSON value.
+
+        Returns:
+            The same dictionary, fixed in place.
+
+        Raises:
+            ValueError: If ``loaded_str`` is not a dictionary.
+        """
         result: Any = loaded_str
         if not isinstance(result, dict):
             raise ValueError("top level must be a JSON object")
@@ -53,6 +89,14 @@ class Parser:
         return result
 
     def _validate_int_keys(self, result: dict[str, Any], key: str) -> None:
+        """Make ``result[key]`` an int within ``BOUNDS``, else the default.
+
+        Booleans are rejected even though Python treats them as ints.
+
+        Args:
+            result: Config dictionary, changed in place.
+            key: Name of the integer setting to check.
+        """
         low, high = self.BOUNDS[key]
         try:
             if isinstance(result[key], bool):
@@ -68,6 +112,14 @@ class Parser:
             )
 
     def _validate_level(self, result: dict[str, Any], key: str) -> None:
+        """Make ``result[key]`` a ``(width, height)`` tuple within bounds.
+
+        Anything else is replaced by the default size.
+
+        Args:
+            result: Config dictionary, changed in place.
+            key: Name of the maze size setting.
+        """
         low, high = self.BOUNDS[key]
         try:
             if len(result[key]) != 2:
@@ -87,9 +139,26 @@ class Parser:
     def _level_inbound(
         self, result: dict[str, Any], key: str, low: int, high: int
     ) -> Any:
+        """Tell whether both maze dimensions lie within ``[low, high]``.
+
+        Args:
+            result: Config dictionary holding the size.
+            key: Name of the maze size setting.
+            low: Smallest allowed dimension.
+            high: Largest allowed dimension.
+
+        Returns:
+            True if width and height are both in range.
+        """
         return low <= result[key][0] <= high and low <= result[key][1] <= high
 
     def _validate_filename(self, result: dict[str, Any], key: str) -> None:
+        """Make ``result[key]`` a ``.json`` filename, else the default.
+
+        Args:
+            result: Config dictionary, changed in place.
+            key: Name of the highscore filename setting.
+        """
         try:
             if not result[key].endswith(".json") or "\0" in result[key]:
                 raise ValueError()

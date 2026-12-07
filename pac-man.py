@@ -1,6 +1,5 @@
 import os
 import sys
-from argparse import ArgumentParser, Namespace
 from json import JSONDecodeError
 
 import pyglet
@@ -10,9 +9,12 @@ from src.utils import Parser
 
 
 def main() -> None:
-    arg_parse: ArgumentParser = ArgumentParser()
-    _ = arg_parse.add_argument("config_file")
+    """Parse the command line, load the config and start the game window.
 
+    When running as a frozen (PyInstaller) build with no argument, the
+    bundled ``config.json`` is used. The working directory is then moved
+    to the program's directory so asset paths resolve.
+    """
     if getattr(sys, "frozen", False) and len(sys.argv) == 1:
         sys.argv.append(
             os.path.join(
@@ -20,9 +22,12 @@ def main() -> None:
             )
         )
 
-    arg: Namespace = arg_parse.parse_args()
+    if len(sys.argv) != 2:
+        raise ValueError(f"usage: {sys.argv[0]} config_file")
 
-    parser: Parser = Parser(os.path.abspath(arg.config_file))
+    config_file: str = sys.argv[1]
+
+    parser: Parser = Parser(os.path.abspath(config_file))
 
     os.chdir(os.path.dirname(os.path.abspath(__file__)))
 

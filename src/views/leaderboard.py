@@ -9,7 +9,15 @@ from src.views import View
 
 
 class LeaderboardView(View):
+    """Screen showing the top 10 highscores, with the top three in colour."""
+
     def __init__(self, prev_view: View, highscore_filename: str) -> None:
+        """Load the scores and build the leaderboard table.
+
+        Args:
+            prev_view: View to go back to when Esc is pressed.
+            highscore_filename: JSON file the scores are read from.
+        """
         self.prev_view: View = prev_view
         self.highscore_filename: str = highscore_filename
 
@@ -65,6 +73,15 @@ class LeaderboardView(View):
                 self.rows[i].color = color
 
     def load_scores(self) -> list[tuple[str, int]]:
+        """Read the highscore file and keep the 10 best valid entries.
+
+        The file must be a JSON list of one-key objects, ``{name: score}``.
+        Entries that are not in that form or have a negative or non-int
+        score are skipped. A missing or unreadable file gives no scores.
+
+        Returns:
+            ``(name, score)`` pairs, highest score first.
+        """
         try:
             with open(self.highscore_filename, "r") as f:
                 scores: list[dict[Any, Any]] = json.load(f)
@@ -73,7 +90,7 @@ class LeaderboardView(View):
         except json.JSONDecodeError:
             print(
                 f"[Warning]: {self.highscore_filename} is not"
-                + "a valid json, ignored"
+                + " a valid json, ignored"
             )
             return []
         if not isinstance(scores, list):
@@ -95,6 +112,7 @@ class LeaderboardView(View):
         return valid_scores[:10]
 
     def draw(self) -> None:
+        """Draw the background, title, table header and score rows."""
         self.background.blit(0, 0)
         self.title.blit(0, 800)
         self.header.draw()
@@ -107,6 +125,14 @@ class LeaderboardView(View):
         self.hint.draw()
 
     def key_handler(self, symbol: int) -> View | None:
+        """Go back to the previous view on Esc.
+
+        Args:
+            symbol: pyglet key code of the pressed key.
+
+        Returns:
+            The previous view on Esc, otherwise None.
+        """
         if symbol == key.ESCAPE:
             return self.prev_view
         return None

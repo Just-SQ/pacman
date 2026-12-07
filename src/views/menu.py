@@ -12,6 +12,8 @@ from src.views.leaderboard import LeaderboardView
 
 
 class MenuView(View):
+    """Main menu; the highlighted option is moved with the arrow keys."""
+
     OPTIONS: tuple[str, ...] = (
         "Start Game",
         "Leaderboard",
@@ -21,6 +23,11 @@ class MenuView(View):
     )
 
     def __init__(self, settings: dict[str, Any]) -> None:
+        """Build the menu with the first option selected.
+
+        Args:
+            settings: Validated settings, passed on to the views it opens.
+        """
         self.settings: dict[str, Any] = settings
 
         self.background: pyglet.image.AbstractImage = self.image("menu_bg")
@@ -42,6 +49,7 @@ class MenuView(View):
         self._move_cursor()
 
     def _move_cursor(self) -> None:
+        """Highlight the selected option in yellow and grey out the rest."""
         for i, option in enumerate(self.options):
             option.color = (
                 constants.YELLOW
@@ -50,6 +58,7 @@ class MenuView(View):
             )
 
     def draw(self) -> None:
+        """Draw the background, title, options and key hint."""
         self.background.blit(0, 0)
         self.title.blit(0, 700)
         for label in self.options:
@@ -57,6 +66,14 @@ class MenuView(View):
         self.hint.draw()
 
     def key_handler(self, symbol: int) -> View | None:
+        """Move the selection (wrapping around) or open the chosen option.
+
+        Args:
+            symbol: pyglet key code of the pressed key.
+
+        Returns:
+            The view to open on Enter or Space, otherwise None.
+        """
         if symbol in (key.UP, key.W, key.K):
             self.selected_option = (self.selected_option - 1) % len(
                 self.OPTIONS
@@ -73,6 +90,11 @@ class MenuView(View):
         return None
 
     def _open_selected(self) -> View | None:
+        """Create the view for the selected option, or quit on "Exit".
+
+        Returns:
+            The new view, or None when the app is exiting.
+        """
         choice = self.OPTIONS[self.selected_option]
 
         if choice == "Start Game":

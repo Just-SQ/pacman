@@ -6,12 +6,20 @@ from .utils.entity import Direction, Entity
 
 
 class GhostMode(Enum):
+    """Behaviour a ghost is currently following."""
+
     CHASE = auto()
     FRIGHTENED = auto()
     EATEN = auto()
 
 
 class Ghost(Entity):
+    """A ghost that steers through the maze using BFS distance maps.
+
+    Each ghost aims at its own tile near the player, flees the player
+    when frightened, and returns to its spawn corner after being eaten.
+    """
+
     RESPAWN_DELAY: float = 10.0
     SPEED_MOVE: dict[GhostMode, float] = {
         GhostMode.CHASE: 1,
@@ -22,6 +30,14 @@ class Ghost(Entity):
     def __init__(
         self, spawn: tuple[int, int], speed: float, board: Board, g_id: int
     ) -> None:
+        """Create a ghost in chase mode at its spawn corner.
+
+        Args:
+            spawn: Grid tile the ghost starts and respawns on.
+            speed: Base speed in tiles per second, scaled by the mode.
+            board: Maze the ghost moves through.
+            g_id: Ghost index (0-3), which picks its targeting rule.
+        """
         super().__init__(spawn, speed, board)
         self.base_speed: float = speed
         self.mode: GhostMode = GhostMode.CHASE
@@ -34,6 +50,14 @@ class Ghost(Entity):
         self.RADIOUS: int = 7
 
     def set_mode(self, mode: GhostMode) -> None:
+        """Switch to a new mode and apply that mode's speed.
+
+        Going from chase to frightened makes the ghost turn around.
+        Becoming eaten starts the respawn timer.
+
+        Args:
+            mode: Mode to switch to.
+        """
         if self.mode is GhostMode.CHASE and mode is GhostMode.FRIGHTENED:
             self._reverse()
         self.mode = mode
@@ -42,6 +66,18 @@ class Ghost(Entity):
             self.respawn_timer = self.RESPAWN_DELAY
 
     def set_target(self, player: Player) -> None:
+        """Choose the tile this ghost aims for, based on the player.
+
+        Ghost 0 targets the player's tile, ghost 1 two tiles to the right,
+        ghost 2 two tiles below and ghost 3 four tiles up and to the left.
+        If that tile is a wall, the player's tile is used instead. A
+        frightened ghost always uses the player's tile, so it can run away
+        from it. The BFS distance map is rebuilt only when the target
+        changes.
+
+        Args:
+            player: The player to aim at.
+        """
         px, py = player.x, player.y
         match self.g_id:
             case 0:
@@ -73,10 +109,16 @@ class Ghost(Entity):
             self.current_target = self.target
 
     def reset(self) -> None:
+        """Move back to the spawn corner and return to chase mode."""
         super().reset()
         self.set_mode(GhostMode.CHASE)
 
     def update(self, dt: float) -> None:
+        """Tick the respawn timer when eaten, then move.
+
+        Args:
+            dt: Seconds elapsed since the previous frame.
+        """
         if self.mode is GhostMode.EATEN:
             self.respawn_timer -= dt
             if self.respawn_timer <= 0:
@@ -84,6 +126,14 @@ class Ghost(Entity):
         super().update(dt)
 
     def _choose_direction(self) -> None:
+        """Pick the next direction at the current tile.
+
+        Turning back is not allowed, except at a dead end or when a
+        frightened ghost is within ``RADIOUS`` tiles of the player. Among
+        the allowed directions, a chasing ghost takes the one closest to
+        its target, an eaten ghost the one closest to its spawn (and stops
+        there), and a frightened ghost the one farthest from the player.
+        """
         near: bool = (
             self.mode is GhostMode.FRIGHTENED
             and self.player_map[(self.x, self.y)] <= self.RADIOUS
@@ -109,6 +159,11 @@ class Ghost(Entity):
             self.direction = min(options, key=self._distance)
 
     def _reverse(self) -> None:
+        """Turn around in the middle of a step without jumping on screen.
+
+        The ghost's tile becomes the one it was heading to and its
+        progress is mirrored, so its on-screen position stays the same.
+        """
         if self.direction is Direction.NONE:
             return
         self.x, self.y = self.next_tile
@@ -116,6 +171,17 @@ class Ghost(Entity):
         self.progress = 1.0 - self.progress
 
     def _distance(self, direction: Direction) -> float:
+        """Return the BFS distance from the tile one step in ``direction``.
+
+        The distance is measured to the spawn when eaten, and to the
+        current target otherwise.
+
+        Args:
+            direction: Direction of the neighbouring tile to measure from.
+
+        Returns:
+            Number of steps from that tile to the goal.
+        """
         dx, dy = direction.value
         if self.mode is GhostMode.EATEN:
             return self.spawn_map[(self.x + dx, self.y + dy)]
@@ -124,6 +190,14 @@ class Ghost(Entity):
     def _distance_from(
         self, start: tuple[int, int]
     ) -> dict[tuple[int, int], int]:
+        """Run a breadth-first search over the corridors from ``start``.
+
+        Args:
+            start: Tile to measure distances from.
+
+        Returns:
+            Map from every reachable tile to its step count from ``start``.
+        """
         dist: dict[tuple[int, int], int] = {start: 0}
         q: list[tuple[int, int]] = [start]
 
@@ -137,6 +211,14 @@ class Ghost(Entity):
         return dist
 
     def _neighbors(self, current: tuple[int, int]) -> list[tuple[int, int]]:
+        """List the walkable tiles next to ``current``.
+
+        Args:
+            current: Tile whose neighbours are wanted.
+
+        Returns:
+            The adjacent corridor tiles, in ``MOVES`` order.
+        """
         neighbors: list[tuple[int, int]] = []
         x, y = current
         for direction in self.MOVES:

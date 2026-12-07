@@ -15,7 +15,19 @@ from src.views.results import ResultsView
 
 
 class GameView(View):
+    """In-game screen: draws the maze, entities, HUD and pause overlay.
+
+    The maze is painted once into a pixel buffer; eaten pacgums are then
+    erased from that buffer, so the whole maze is not redrawn every frame.
+    """
+
     def __init__(self, menu_view: View, settings: dict[str, Any]) -> None:
+        """Start a new game and load everything needed to draw it.
+
+        Args:
+            menu_view: View to go back to from the pause menu.
+            settings: Validated settings used to create the ``Game``.
+        """
         self.menu_view: View = menu_view
         self.settings: dict[str, Any] = settings
         self.game: Game = Game(self.settings)
@@ -106,6 +118,10 @@ class GameView(View):
         )
 
     def _make_maze_image(self) -> None:
+        """Turn the pixel buffer into an image that can be drawn.
+
+        The negative pitch tells pyglet the rows are stored top to bottom.
+        """
         self.maze: pyglet.image.ImageData = pyglet.image.ImageData(
             self.image_width,
             self.image_height,
@@ -115,6 +131,11 @@ class GameView(View):
         )
 
     def _build_maze(self) -> None:
+        """Paint the current level's walls and pacgums, centred on screen.
+
+        Walls are painted as thick blue lines with a thin black line on
+        top, which gives the hollow outline look.
+        """
         self.board: Board = self.game.board
         self.cols: int = len(self.board.grid[0])
         self.rows: int = len(self.board.grid)
@@ -147,6 +168,15 @@ class GameView(View):
         self._make_maze_image()
 
     def _paint_walls(self, size: int, color: types.Color) -> None:
+        """Paint a square in each wall tile, joined to wall neighbours.
+
+        Each wall tile gets a centred square, plus a bar towards the wall
+        tile on its right and the one below it, so walls form lines.
+
+        Args:
+            size: Line thickness in pixels.
+            color: RGBA colour to paint with.
+        """
         margin = (self.tile - size) // 2
         for row in range(self.rows):
             for col in range(self.cols):
@@ -172,11 +202,24 @@ class GameView(View):
     def _paint_rectangle(
         self, x: int, y: int, width: int, height: int, color: types.Color
     ) -> None:
+        """Fill a rectangle of the pixel buffer with one colour.
+
+        Args:
+            x: Left edge in buffer pixels.
+            y: Top edge in buffer pixels (row 0 is the top).
+            width: Width in pixels.
+            height: Height in pixels.
+            color: RGBA fill colour.
+        """
         for line in range(y, y + height):
             end = x + width
             self.pixels[line][x:end] = [bytes(color)] * width
 
     def _erase_eaten_gums(self) -> None:
+        """Paint over pacgums eaten since the last frame.
+
+        The maze image is rebuilt only when something was erased.
+        """
         eaten_gums = self.pacgums_position - self.game.pacgums
         for col, row in eaten_gums:
             x = col * self.tile + 8
@@ -187,11 +230,13 @@ class GameView(View):
         self.pacgums_position = set(self.game.pacgums)
 
     def _draw_supergums(self) -> None:
+        """Draw the super-pacgums that have not been eaten yet."""
         for pos in self.game.sup_gums:
             x, y = self._get_center_tile(*pos)
             self.supergum.blit(x + 4, y + 4)
 
     def _draw_ghosts(self) -> None:
+        """Draw each ghost with the sprite for its current mode."""
         for ghost, image in zip(self.game.ghosts, self.ghosts):
             x, y = self._get_center_tile(*ghost.visual_position())
             if ghost.mode is GhostMode.FRIGHTENED:
@@ -202,6 +247,7 @@ class GameView(View):
                 image.blit(x, y)
 
     def _update_info(self) -> None:
+        """Refresh the HUD labels: score, time left, level and lives."""
         self.infos["score"].text = f"SCORE: {self.game.score}"
         self.infos[
             "time"
@@ -212,11 +258,33 @@ class GameView(View):
         self.infos["lives"].text = f"LIVES: {self.game.lives}"
 
     def _get_center_tile(self, col: float, row: float) -> tuple[int, int]:
+        """Convert a grid position to window pixels for drawing a sprite.
+
+        The grid counts rows downwards while pyglet counts y upwards, so
+        the row is flipped.
+
+        Args:
+            col: Column in tile units (fractions allowed).
+            row: Row in tile units (fractions allowed).
+
+        Returns:
+            The window pixel of the tile's bottom-left corner.
+        """
         x = self.maze_start_x + col * self.tile
         y = self.maze_start_y + self.image_height - (row + 1) * self.tile
         return int(x), int(y)
 
     def update(self, dt: float) -> View | None:
+        """Advance the game unless paused, and keep the visuals in sync.
+
+        The maze is rebuilt when the game has moved to a new level.
+
+        Args:
+            dt: Seconds elapsed since the previous frame.
+
+        Returns:
+            A ``ResultsView`` once the game is won or lost, otherwise None.
+        """
         if self.paused:
             return None
         self.game.update(dt)
@@ -244,6 +312,7 @@ class GameView(View):
         return None
 
     def draw(self) -> None:
+        """Draw the maze, entities, HUD and, if paused, the pause overlay."""
         self.maze.blit(self.maze_start_x, self.maze_start_y)
         self._draw_supergums()
         self._draw_ghosts()
@@ -261,6 +330,19 @@ class GameView(View):
                 hint.draw()
 
     def key_handler(self, symbol: int) -> View | None:
+        """Handle pause, movement and cheat keys.
+
+        Esc toggles pause and Q (while paused) returns to the menu. While
+        paused, other keys are ignored. Arrows, WASD or HJKL set the
+        wanted direction. Cheats: I toggles invincibility, N clears the
+        level and E adds a life.
+
+        Args:
+            symbol: pyglet key code of the pressed key.
+
+        Returns:
+            The menu view when quitting from pause, otherwise None.
+        """
         if symbol == key.ESCAPE:
             self.paused = not self.paused
         if symbol == key.Q and self.paused:

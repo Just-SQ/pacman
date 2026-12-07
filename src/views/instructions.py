@@ -6,6 +6,8 @@ from src.views.view import View
 
 
 class InstructionsView(View):
+    """Screen explaining the controls, rules and cheat keys."""
+
     LINES: tuple[str, ...] = (
         "Move: arrow keys, WASD or HJKL",
         "Pause: Esc to resume, Q for the main menu",
@@ -17,6 +19,11 @@ class InstructionsView(View):
     )
 
     def __init__(self, menu_view: View) -> None:
+        """Build the instructions screen.
+
+        Args:
+            menu_view: View to go back to when Esc is pressed.
+        """
         self.menu_view: View = menu_view
         self.background: pyglet.image.AbstractImage = self.image("menu_bg")
         self.title: pyglet.image.AbstractImage = self.image(
@@ -31,12 +38,21 @@ class InstructionsView(View):
         )
 
     def draw(self) -> None:
+        """Draw the background, title and instruction lines."""
         self.background.blit(0, 0)
         self.title.blit(0, 800)
         for line in self.lines:
             line.draw()
 
     def key_handler(self, symbol: int) -> View | None:
+        """Go back to the menu on Esc.
+
+        Args:
+            symbol: pyglet key code of the pressed key.
+
+        Returns:
+            The menu view on Esc, otherwise None.
+        """
         if symbol == key.ESCAPE:
             return self.menu_view
         return None
