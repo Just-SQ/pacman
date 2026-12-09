@@ -52,7 +52,6 @@ class Ghost(Entity):
     def set_mode(self, mode: GhostMode) -> None:
         """Switch to a new mode and apply that mode's speed.
 
-        Going from chase to frightened makes the ghost turn around.
         Becoming eaten starts the respawn timer.
 
         Args:

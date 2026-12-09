@@ -58,7 +58,7 @@ class ResultsView(View):
         try:
             with open(self.highscore_filename, "r") as f:
                 scores = json.load(f)
-        except OSError:
+        except OSError, UnicodeDecodeError:
             pass
         except json.JSONDecodeError:
             print(
@@ -87,7 +87,7 @@ class ResultsView(View):
         try:
             with open(self.highscore_filename, "w") as f:
                 json.dump(valid_scores, f, indent=4)
-        except OSError:
+        except OSError, UnicodeDecodeError:
             print(f"[Warning]: could not save {self.highscore_filename}")
 
     def draw(self) -> None:

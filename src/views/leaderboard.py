@@ -85,7 +85,7 @@ class LeaderboardView(View):
         try:
             with open(self.highscore_filename, "r") as f:
                 scores: list[dict[Any, Any]] = json.load(f)
-        except OSError:
+        except OSError, UnicodeDecodeError:
             return []
         except json.JSONDecodeError:
             print(
