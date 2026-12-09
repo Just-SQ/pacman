@@ -58,8 +58,6 @@ class Ghost(Entity):
         Args:
             mode: Mode to switch to.
         """
-        if self.mode is GhostMode.CHASE and mode is GhostMode.FRIGHTENED:
-            self._reverse()
         self.mode = mode
         self.speed = self.base_speed * self.SPEED_MOVE.get(mode, 0)
         if mode is GhostMode.EATEN:
@@ -148,8 +146,6 @@ class Ghost(Entity):
             options = [d for d in self.MOVES if self._can_move(d)]
         if self.mode is GhostMode.FRIGHTENED:
             self.direction = max(options, key=self._distance)
-            if self.next_tile == self.target:
-                self._reverse()
         elif self.mode is GhostMode.EATEN:
             if (self.x, self.y) == self.spawn:
                 self.direction = Direction.NONE
@@ -158,19 +154,7 @@ class Ghost(Entity):
         else:
             self.direction = min(options, key=self._distance)
 
-    def _reverse(self) -> None:
-        """Turn around in the middle of a step without jumping on screen.
-
-        The ghost's tile becomes the one it was heading to and its
-        progress is mirrored, so its on-screen position stays the same.
-        """
-        if self.direction is Direction.NONE:
-            return
-        self.x, self.y = self.next_tile
-        self.direction = self.OPPOSITE[self.direction]
-        self.progress = 1.0 - self.progress
-
-    def _distance(self, direction: Direction) -> float:
+    def _distance(self, direction: Direction) -> int:
         """Return the BFS distance from the tile one step in ``direction``.
 
         The distance is measured to the spawn when eaten, and to the

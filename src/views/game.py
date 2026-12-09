@@ -315,8 +315,8 @@ class GameView(View):
         """Draw the maze, entities, HUD and, if paused, the pause overlay."""
         self.maze.blit(self.maze_start_x, self.maze_start_y)
         self._draw_supergums()
-        self._draw_ghosts()
         self.pacman.draw()
+        self._draw_ghosts()
 
         for info in self.infos.values():
             info.draw()
