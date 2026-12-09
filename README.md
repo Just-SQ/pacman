@@ -221,8 +221,8 @@ Each ghost is in one of three modes:
   | 2     | 2 tiles below Pac-Man                     |
   | 3     | 4 tiles up and 4 tiles left of Pac-Man    |
 
-  If that tile is a wall, the ghost targets Pac-Man himself. Ghosts don't reverse (except in a dead end), and they avoid tiles that another ghost is on or about to enter, so they spread out instead of stacking.
-- **Frightened** (after a super-pacgum). Ghosts turn around once, slow down to 0.7× their speed, and step to the neighbour *farthest* from Pac-Man. When Pac-Man is within 7 tiles they may also turn back, so they don't run into him at the end of a corridor.
+  If that tile is a wall, the ghost targets Pac-Man himself. Ghosts don't reverse (except in a dead end).
+- **Frightened** (after a super-pacgum). Ghosts slow down to 0.7× their speed and step to the neighbour *farthest* from Pac-Man. When Pac-Man is within 7 tiles they may also turn back, so they don't run into him at the end of a corridor.
 - **Eaten.** The ghost becomes a pair of eyes that move at 2× speed along a precomputed distance map back to its corner. After 10 seconds it comes back as a normal ghost in its corner.
 
 ### Difficulty
@@ -236,7 +236,7 @@ Each ghost is in one of three modes:
 | Super-pacgum effect  | `min(30 s, 0.04 s × pacgums)`                            |
 | Time runs out        | Game over                                                |
 
-The score carries over between levels and only ever increases. Lives are reset to the configured `lives` value at the start of every level.
+The score and the remaining lives carry over between levels. The score only ever increases.
 
 ### Rendering
 
